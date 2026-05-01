@@ -1,0 +1,56 @@
+function doGet() {
+  try {
+    const pastaId = "1tCH3h4EkLR9Y-1Ww7imWosW_DtVsf6Rw";
+    const pasta = DriveApp.getFolderById(pastaId);
+    const arquivos = pasta.getFiles();
+
+    let dadosFinal = [];
+
+    while (arquivos.hasNext()) {
+      const arquivo = arquivos.next();
+      const nome = arquivo.getName();
+
+      // Só processa Excel
+      if (nome.endsWith(".xlsx")) {
+
+        // Converte Excel para Google Sheets temporário
+        const blob = arquivo.getBlob();
+        const temp = Drive.Files.insert(
+          {title: nome, mimeType: MimeType.GOOGLE_SHEETS},
+          blob
+        );
+
+        const planilha = SpreadsheetApp.openById(temp.id);
+        const aba = planilha.getSheets()[0];
+        const dados = aba.getDataRange().getValues();
+
+        const linhas = dados.slice(1);
+
+        linhas.forEach(l => {
+          dadosFinal.push({
+            rm: l[0],
+            sigla: l[1],
+            tipo: l[2],
+            qtd: Number(l[3]) || 0,
+            valor: Number(l[4]) || 0
+          });
+        });
+
+        // Deleta planilha temporária
+        DriveApp.getFileById(temp.id).setTrashed(true);
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true,
+      dados: dadosFinal,
+      atualizadoEm: new Date().toLocaleString("pt-BR")
+    })).setMimeType(ContentService.MimeType.JSON);
+
+  } catch (e) {
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: false,
+      erro: e.message
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
